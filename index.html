@@ -6,10 +6,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Gallery">
+<meta name="apple-mobile-web-app-title" content="Adblock+">
 <meta name="theme-color" content="#000000">
-<title>Gallery</title>
-<link rel="apple-touch-icon" id="touchIcon" href="">
+<title>Adblock+</title>
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <style>
 :root{--bg:#000;--panel:#1c1c1e;--panel2:#2c2c2e;--line:#38383a;--text:#f2f2f7;--muted:#8e8e93;--accent:#0a84ff;--danger:#ff453a;--gap:3px;
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px)}
@@ -136,7 +137,7 @@ select{font:inherit;font-size:15px;color:var(--muted);background:none;border:0;t
 
 <div id="lock" class="hidden">
   <div class="logo" id="lockLogo"></div>
-  <h2>Gallery is locked</h2>
+  <h2>Adblock+ is locked</h2>
   <form id="lockForm" autocomplete="off">
     <input type="password" id="lockPw" placeholder="Password" autocomplete="current-password">
   </form>
@@ -254,7 +255,7 @@ function revokeAll() { liveUrls.forEach(u => URL.revokeObjectURL(u)); liveUrls =
 
 /* ---------- state & routing ---------- */
 const state = { album: null, photos: [], urls: [], prevUrls: {}, selecting: false, sel: new Set() };
-const APP_VERSION = '2.0';
+const APP_VERSION = '2.1';
 const getAlign = () => localStorage.getItem('gal-valign') === 'bottom' ? 'bottom' : 'center';
 /* Top bar hides while you scroll down through photos and comes back when you scroll up. */
 let lastScroll = 0;
@@ -836,8 +837,8 @@ async function enableFace() {
   if (!faceSupported()) { toast('Face ID isn’t available in this browser'); return false; }
   try {
     const cred = await navigator.credentials.create({ publicKey: {
-      challenge: rand(32), rp: { name: 'Gallery' },
-      user: { id: rand(16), name: 'Gallery lock', displayName: 'Gallery lock' },
+      challenge: rand(32), rp: { name: 'Adblock+' },
+      user: { id: rand(16), name: 'Adblock+ lock', displayName: 'Adblock+ lock' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged' },
       timeout: 60000, attestation: 'none' } });
@@ -930,21 +931,9 @@ async function openSettings() {
   };
 }
 
-/* ---------- home screen icon ---------- */
-function makeIcon() {
-  try {
-    const c = document.createElement('canvas'); c.width = c.height = 180; const x = c.getContext('2d');
-    const gr = x.createLinearGradient(0, 0, 180, 180); gr.addColorStop(0, '#0a84ff'); gr.addColorStop(1, '#5e5ce6');
-    x.fillStyle = gr; x.fillRect(0, 0, 180, 180);
-    x.fillStyle = 'rgba(255,255,255,.95)';
-    [[30, 40, 52, 70], [88, 40, 62, 40], [88, 86, 62, 54], [30, 116, 52, 24]].forEach(([a, b, w, h]) => { x.beginPath(); x.roundRect ? x.roundRect(a, b, w, h, 8) : x.rect(a, b, w, h); x.fill(); });
-    $('#touchIcon').href = c.toDataURL('image/png');
-  } catch (e) {}
-}
 
 /* ---------- start ---------- */
 (async function start() {
-  makeIcon();
   // Offline support: sw.js (uploaded next to this file) saves the app on the phone.
   if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
     navigator.serviceWorker.register('sw.js').catch(e => console.warn('Offline mode unavailable', e));

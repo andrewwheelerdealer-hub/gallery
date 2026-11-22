@@ -2,8 +2,8 @@
 // Keeps a copy of the app on the phone so it opens without internet.
 // When online, it quietly fetches any newer version in the background;
 // the update shows up the next time the app is opened.
-const CACHE = 'gallery-v2';
-const FILES = ['./', './index.html'];
+const CACHE = 'gallery-v3';
+const FILES = ['./', './index.html', './icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
