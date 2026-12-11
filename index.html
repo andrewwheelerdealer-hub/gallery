@@ -255,8 +255,9 @@ function revokeAll() { liveUrls.forEach(u => URL.revokeObjectURL(u)); liveUrls =
 
 /* ---------- state & routing ---------- */
 const state = { album: null, photos: [], urls: [], prevUrls: {}, selecting: false, sel: new Set() };
-const APP_VERSION = '2.1';
-const getAlign = () => localStorage.getItem('gal-valign') === 'bottom' ? 'bottom' : 'center';
+const APP_VERSION = '2.2';
+// Photos sit at the bottom of the screen (clear of the status-bar blur) unless "Centered" was chosen in Settings.
+const getAlign = () => localStorage.getItem('gal-valign') === 'center' ? 'center' : 'bottom';
 /* Top bar hides while you scroll down through photos and comes back when you scroll up. */
 let lastScroll = 0;
 window.addEventListener('scroll', () => {
