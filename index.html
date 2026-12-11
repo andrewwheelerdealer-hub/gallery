@@ -35,6 +35,7 @@ main.tight{padding-left:calc(var(--sl) + 3px);padding-right:calc(var(--sr) + 3px
 .album{text-align:left;display:block;width:100%}
 .album .cover{aspect-ratio:1;border-radius:12px;background:var(--panel);overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--muted)}
 .album .cover img{width:100%;height:100%;object-fit:contain;display:block}
+.album .cover img.fill{object-fit:cover;object-position:center} /* a cover picked from outside the album: fills the square */
 .album .cover svg{width:40px;height:40px;opacity:.5}
 .album .name{margin-top:7px;font-weight:600;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .album .count{color:var(--muted);font-size:13px;margin-top:1px}
@@ -119,6 +120,7 @@ select{font:inherit;font-size:15px;color:var(--muted);background:none;border:0;t
 <div id="app"></div>
 
 <input type="file" id="fileInput" accept="image/*" multiple class="hidden">
+<input type="file" id="coverInput" accept="image/*" class="hidden">
 
 <div id="viewer" class="hidden">
   <div id="stage"><img id="vImg" alt=""></div>
@@ -255,7 +257,7 @@ function revokeAll() { liveUrls.forEach(u => URL.revokeObjectURL(u)); liveUrls =
 
 /* ---------- state & routing ---------- */
 const state = { album: null, photos: [], urls: [], prevUrls: {}, selecting: false, sel: new Set() };
-const APP_VERSION = '2.2';
+const APP_VERSION = '2.3';
 // Photos sit at the bottom of the screen (clear of the status-bar blur) unless "Centered" was chosen in Settings.
 const getAlign = () => localStorage.getItem('gal-valign') === 'center' ? 'center' : 'bottom';
 /* Top bar hides while you scroll down through photos and comes back when you scroll up. */
@@ -298,7 +300,9 @@ async function renderHome() {
   const wrap = $('#albums');
   for (const { a, count, cover } of cards) {
     const b = document.createElement('button'); b.className = 'album';
-    b.innerHTML = `<div class="cover">${cover ? `<img src="${mkUrl(cover.thumb)}" alt="">` : ICON.photo}</div>
+    const pic = a.coverBlob ? `<img class="fill" src="${mkUrl(a.coverBlob)}" alt="">`
+      : cover ? `<img src="${mkUrl(cover.thumb)}" alt="">` : ICON.photo;
+    b.innerHTML = `<div class="cover">${pic}</div>
       <div class="name">${esc(a.name)}</div><div class="count">${count} photo${count === 1 ? '' : 's'}</div>`;
     b.onclick = () => { location.hash = 'a-' + encodeURIComponent(a.id); };
     wrap.appendChild(b);
@@ -502,8 +506,10 @@ async function albumMenu() {
   const v = await sheet(a.name, [
     { label: 'Rename album', value: 'rename' },
     { label: 'Sort by…', value: 'sort' },
+    { label: 'Change cover…', value: 'cover' },
     { label: 'Delete album', value: 'delete', danger: true }
   ]);
+  if (v === 'cover') { coverMenu(a); return; }
   if (v === 'rename') {
     const r = await ask({ title: 'Rename Album', fields: [{ value: a.name }], ok: 'Save' });
     if (r && r[0].trim()) { a.name = r[0].trim(); await put('albums', a); renderAlbum(a.id); }
@@ -523,6 +529,45 @@ async function albumMenu() {
     location.hash = '';
   }
 }
+
+/* ---------- album cover from outside the album ---------- */
+// Any picture (Photo Library, Files or the clipboard) can be the cover; it is stored with the album, not as a
+// photo in it, and shown centred and cropped to fill the square. "Set as album cover" on a photo replaces it.
+const coverInput = $('#coverInput');
+let coverFor = null;
+function coverMenu(a) {
+  coverFor = a;
+  const opts = [
+    { label: 'Photo Library or Files', action: () => { suppressLock = true; coverInput.value = ''; coverInput.click(); } },
+    { label: 'Paste from Clipboard', action: () => pasteCover(a) }
+  ];
+  if (a.coverBlob) opts.push({ label: 'Remove custom cover', value: 'remove', danger: true });
+  sheet('Album cover', opts).then(async v => {
+    if (v === 'remove') { delete a.coverBlob; await put('albums', a); toast('Custom cover removed'); }
+  });
+}
+async function setCoverBlob(a, blob) {
+  try {
+    const r = await resizeImage(blob, 1000, 1000);       // plenty for the cover square, keeps storage small
+    a.coverBlob = r.blob; await put('albums', a); toast('Album cover updated');
+  } catch (e) { toast('Couldn’t use that picture'); }
+}
+function pasteCover(a) {
+  if (!navigator.clipboard || !navigator.clipboard.read) { toast('Pasting isn’t supported in this browser'); return; }
+  navigator.clipboard.read().then(async items => {
+    for (const it of items) {
+      const t = it.types.find(x => x.startsWith('image/'));
+      if (t) { await setCoverBlob(a, await it.getType(t)); return; }
+    }
+    toast('No image on the clipboard — copy a picture first');
+  }).catch(e => toast(e && e.name === 'NotAllowedError' ? 'Paste was cancelled' : 'Couldn’t read the clipboard'));
+}
+coverInput.addEventListener('cancel', () => { suppressLock = false; });
+coverInput.addEventListener('change', async () => {
+  suppressLock = false;
+  const f = coverInput.files[0]; if (!f || !coverFor) return;
+  await setCoverBlob(coverFor, f);
+});
 
 /* ---------- import ---------- */
 let suppressLock = false;
@@ -754,7 +799,7 @@ $('#vMore').onclick = async () => {
     { label: 'Delete photo', value: 'del', danger: true }
   ]);
   const a = state.album;
-  if (v === 'cover') { a.coverId = p.id; await put('albums', a); toast('Album cover updated'); }
+  if (v === 'cover') { a.coverId = p.id; delete a.coverBlob; await put('albums', a); toast('Album cover updated'); }
   else if (v === 'share') sharePhoto(p);
   else if (v === 'move') {
     const others = (await getAll('albums')).filter(x => x.id !== a.id).sort((x, y) => x.created - y.created);
